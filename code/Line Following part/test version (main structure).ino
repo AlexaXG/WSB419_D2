@@ -3,7 +3,7 @@
 Servo leftServo;
 Servo rightServo;
 
-const int LEFT_SERVO_PIN  = 12;
+const int LEFT_SERVO_PIN = 12;   //different from it basic setting
 const int RIGHT_SERVO_PIN = 13;
 
 const int NUM_SENSORS = 5;
