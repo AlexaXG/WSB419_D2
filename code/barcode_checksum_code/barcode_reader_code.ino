@@ -6,90 +6,76 @@ const int sensor_pin = A2;
 
 //sensor threshold between black (<threshold) and white (>threshold)
 //TEST SENSOR IS DIGITAL SO NOT NEEDED
-//int threshold = 500;
+int threshold = 500;
 
-//variable for storing time periods in period array
+//variable for storing time periods in duration array
 int bar_count = 0;
 
-//initially colour is white == 0 binary
-bool current_colour = 0;
-bool previous_colour = 0;
+//initially colour is white
+bool current_colour = false;
+bool previous_colour = false;
 
 //detect quiet zone
 bool quiet_zone = true;
-
-//total bits
-const int modules = 67;
-//array full
-bool full = false;
+//bool for barcode part of code
+bool barcode_running = true;
 
 //time variables
+const int modules = 5;
 unsigned long previous_time = 0;
-unsigned long current_time = 0;
-unsigned long period_array[modules];
-
-unsigned long bot_time = 0;
-
+unsigned long last_change_time = 0;
+unsigned long duration[modules] = {0,0,0,0,0};
 
 //define functions
 
 bool get_colour();
 
-void barcode_time_array();
-
-bool quiet_zone_detected();
+void read_barcode();
 
 void setup() {
   Serial.begin(9600);
 
   pinMode(sensor_pin, INPUT);
 
-  //previous_colour = get_colour();
+  previous_colour = get_colour();
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
-  //read_barcode();
-  barcode_time_array();
+  read_barcode();
 }
 
-bool get_colour(){
-  int value = digitalRead(sensor_pin);
-
-  //CHANGE TO DIGITAL READ FOR TEST SENSOR
-  //if (value<threshold){
+bool get_colour() {
+  int value = analogRead(sensor_pin);
 
   //determine current bar colour based off sensor reading
-  //sensor reading 1 is white but boolean white is 0 so invert values
-  if (value==0){
-    return 1; //black
+  //CHANGE TO DIGITAL READ FOR TEST SENSOR
+  if (value<threshold){
+
+    return true; //black
   }
   else {
-    return 0; //white
+    return false; //white
   }
 }
 
-void barcode_time_array(){
-  if (!full) {
-    //start current colour changes to 1 (black)
-    current_colour = get_colour();
-
+void read_barcode(){
+  current_colour = get_colour();
+  if (barcode_running) {
     //detect colour transition
     if (current_colour != previous_colour){
-      Serial.println("colour changed");
-      delay(1000);
 
       //time of transition
-      current_time = millis();
+      last_change_time = millis();
 
       //if quiet zone
       if (quiet_zone){
-      
+        
         //start of guard bar = colour changes from white to black
-        if (previous_colour == false && current_colour == true){
+        if (previous_colour == false && current_colour == true) {
 
           //record time at beginning of guard bar
-          previous_time = current_time;
+          previous_time = last_change_time;
 
           //end of quiet zone
           quiet_zone = false;
@@ -101,47 +87,47 @@ void barcode_time_array(){
       }
       else {
         //calculate time period and store in array
-        unsigned long time_period = current_time - previous_time;
-        //Serial.print("Time period:  ");
-        //Serial.println(time_period);
-
+        unsigned long time_period = last_change_time - previous_time;
+/*         Serial.print(last_change_time);
+        Serial.print("-");
+        Serial.print(previous_time);
+        Serial.print("=");
+        Serial.println(time_period);
+        delay(100); */
         //store if array is not full
-        if (bar_count < modules){
-          period_array[bar_count] = time_period;
+        if (bar_count < modules) {
+          duration[bar_count] = time_period;
           bar_count++;
         }
         else {
           Serial.println("Array full!");
-          full = true;
+          delay(1000);
+          barcode_running=false;
         }   
         //update previous time for next detection
-        previous_time = current_time;
+        previous_time = last_change_time;
       }
     }
     //update previous colour for next detection
     previous_colour = current_colour;
-
-    if (previous_colour==0 && current_colour==0) {
-      quiet_zone = true;
-    }
   }
   else {
-    for (int i; i<modules; i++) {
-      Serial.print("Duration ");
-      Serial.print(i);
-      Serial.print(" : ");
-      Serial.println(period_array[i]);
-    }
-  }
-}
+    //if no colour change for 4 seconds then barcode reading is finished
+    //and current colour is white
+    long int end_quiet_zone = millis();
+    //time change
+    if (current_colour == false and (end_quiet_zone-last_change_time) >= 4000) {
+      quiet_zone = true;
+      Serial.println("End of barcode! :)");
+      delay(1000);
 
-bool quiet_zone_detected(){
-  int quiet_zone_count = 0;
-  //colour stays white
-  while (quiet_zone_count<8){
-    if (current_colour == false && previous_colour == false){
-      
-      quiet_zone_count++;
-    } 
+      for (int i=0; i<modules; i++) {
+        Serial.print("Duration ");
+        Serial.print(i+1);
+        Serial.print(": ");
+        Serial.println(duration[i]);
+        delay(1000);
+      }
+    }
   }
 }
